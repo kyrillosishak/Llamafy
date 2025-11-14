@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registry Manager Test</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 900px;
+      margin: 50px auto;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    h1 { color: #333; }
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    button:hover { background: #0056b3; }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .output {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 20px 0;
+      white-space: pre-wrap;
+      font-family: monospace;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .error { color: #d32f2f; }
+    .success { color: #388e3c; }
+  </style>
+</head>
+<body>
+  <h1>Registry Manager Test</h1>
+  
+  <div>
+    <h2>Test Controls</h2>
+    <input type="text" id="serverUrl" placeholder="Model Server URL" value="http://localhost:3000" style="width: 300px; padding: 8px;">
+    <br><br>
+    <button onclick="testFetchRegistry()">Fetch Registry</button>
+    <button onclick="testListModels()">List Models</button>
+    <button onclick="testGetModelInfo()">Get Model Info</button>
+    <button onclick="testLoadCached()">Load Cached Registry</button>
+    <button onclick="testUpdateRegistry()">Update Registry</button>
+    <button onclick="clearOutput()">Clear Output</button>
+  </div>
+
+  <div class="output" id="output">
+Ready to test. Click a button to start.
+  </div>
+
+  <script type="module">
+    import { RegistryManager } from './src/index.ts';
+
+    let registryManager = null;
+
+    function log(message, type = 'info') {
+      const output = document.getElementById('output');
+      const timestamp = new Date().toLocaleTimeString();
+      const className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+      output.innerHTML += `\n[${timestamp}] <span class="${className}">${message}</span>`;
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function getManager() {
+      const serverUrl = document.getElementById('serverUrl').value;
+      if (!registryManager || registryManager.modelServerUrl !== serverUrl) {
+        registryManager = new RegistryManager(serverUrl);
+        log(`Created new RegistryManager with URL: ${serverUrl}`);
+      }
+      return registryManager;
+    }
+
+    window.testFetchRegistry = async function() {
+      try {
+        log('Fetching registry from server...');
+        const manager = getManager();
+        const models = await manager.fetchRegistry();
+        log(`✓ Successfully fetched ${models.length} models`, 'success');
+        log(JSON.stringify(models, null, 2));
+      } catch (error) {
+        log(`✗ Error: ${error.message}`, 'error');
+        if (error.details) {
+          log(`Details: ${JSON.stringify(error.details, null, 2)}`, 'error');
+        }
+      }
+    };
+
+    window.testListModels = async function() {
+      try {
+        log('Listing models...');
+        const manager = getManager();
+        const models = await manager.listModels();
+        log(`✓ Found ${models.length} models`, 'success');
+        models.forEach(model => {
+          log(`  - ${model.name} (${model.displayName})`);
+        });
+      } catch (error) {
+        log(`✗ Error: ${error.message}`, 'error');
+      }
+    };
+
+    window.testGetModelInfo = async function() {
+      try {
+        const modelName = prompt('Enter model name:', 'llama-2-7b-chat-q4');
+        if (!modelName) return;
+        
+        log(`Getting info for model: ${modelName}`);
+        const manager = getManager();
+        const info = manager.getModelInfo(modelName);
+        
+        if (info) {
+          log(`✓ Found model info:`, 'success');
+          log(JSON.stringify(info, null, 2));
+        } else {
+          log(`✗ Model not found: ${modelName}`, 'error');
+        }
+      } catch (error) {
+        log(`✗ Error: ${error.message}`, 'error');
+      }
+    };
+
+    window.testLoadCached = async function() {
+      try {
+        log('Loading cached registry from IndexedDB...');
+        const manager = getManager();
+        const models = await manager.loadCachedRegistry();
+        
+        if (models) {
+          log(`✓ Loaded ${models.length} models from cache`, 'success');
+          log(JSON.stringify(models, null, 2));
+        } else {
+          log('No cached registry found', 'error');
+        }
+      } catch (error) {
+        log(`✗ Error: ${error.message}`, 'error');
+      }
+    };
+
+    window.testUpdateRegistry = async function() {
+      try {
+        log('Updating registry...');
+        const manager = getManager();
+        await manager.updateRegistry();
+        log('✓ Registry updated successfully', 'success');
+      } catch (error) {
+        log(`✗ Error: ${error.message}`, 'error');
+      }
+    };
+
+    window.clearOutput = function() {
+      document.getElementById('output').innerHTML = 'Output cleared.\n';
+    };
+
+    // Log initial state
+    log('Registry Manager Test Page Loaded');
+    log('Note: You need a model server running to test fetching.');
+    log('For testing with cached data, first fetch from a server, then test cached methods.');
+  </script>
+</body>
+</html>

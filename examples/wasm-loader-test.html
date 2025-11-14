@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WASM Loader Test</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.6;
+    }
+    
+    h1 {
+      color: #333;
+    }
+    
+    .status {
+      padding: 15px;
+      margin: 20px 0;
+      border-radius: 5px;
+      background: #f5f5f5;
+    }
+    
+    .status.loading {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+    }
+    
+    .status.success {
+      background: #d4edda;
+      border-left: 4px solid #28a745;
+    }
+    
+    .status.error {
+      background: #f8d7da;
+      border-left: 4px solid #dc3545;
+    }
+    
+    pre {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 5px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 16px;
+      margin: 10px 10px 10px 0;
+    }
+    
+    button:hover {
+      background: #0056b3;
+    }
+    
+    button:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    
+    .info-grid {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 10px;
+      margin: 20px 0;
+    }
+    
+    .info-label {
+      font-weight: bold;
+      color: #555;
+    }
+    
+    .info-value {
+      color: #333;
+    }
+    
+    .check {
+      color: #28a745;
+    }
+    
+    .cross {
+      color: #dc3545;
+    }
+  </style>
+</head>
+<body>
+  <h1>WebAssembly Module Loader Test</h1>
+  
+  <p>This page tests the WASM module loader and browser capability detection.</p>
+  
+  <div>
+    <button id="detectBtn">Detect Capabilities</button>
+    <button id="loadBtn" disabled>Load WASM Module</button>
+    <button id="unloadBtn" disabled>Unload Module</button>
+  </div>
+  
+  <div id="status" class="status">
+    Click "Detect Capabilities" to start
+  </div>
+  
+  <h2>Browser Capabilities</h2>
+  <div id="capabilities" class="info-grid">
+    <div class="info-label">Status:</div>
+    <div class="info-value">Not detected yet</div>
+  </div>
+  
+  <h2>Capability Report</h2>
+  <pre id="report">No report available yet</pre>
+  
+  <h2>WASM Build Info</h2>
+  <div id="buildInfo" class="info-grid">
+    <div class="info-label">Status:</div>
+    <div class="info-value">Module not loaded</div>
+  </div>
+  
+  <h2>Console Output</h2>
+  <pre id="console"></pre>
+
+  <script type="module">
+    import { createWasmLoader } from '../src/wasm/index.js';
+    
+    let loader = null;
+    const statusEl = document.getElementById('status');
+    const capabilitiesEl = document.getElementById('capabilities');
+    const reportEl = document.getElementById('report');
+    const buildInfoEl = document.getElementById('buildInfo');
+    const consoleEl = document.getElementById('console');
+    const detectBtn = document.getElementById('detectBtn');
+    const loadBtn = document.getElementById('loadBtn');
+    const unloadBtn = document.getElementById('unloadBtn');
+    
+    // Capture console output
+    const originalLog = console.log;
+    const originalError = console.error;
+    const logs = [];
+    
+    function addLog(type, ...args) {
+      const message = args.map(arg => 
+        typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+      ).join(' ');
+      logs.push(`[${type}] ${message}`);
+      consoleEl.textContent = logs.join('\n');
+      
+      // Call original
+      if (type === 'error') {
+        originalError.apply(console, args);
+      } else {
+        originalLog.apply(console, args);
+      }
+    }
+    
+    console.log = (...args) => addLog('LOG', ...args);
+    console.error = (...args) => addLog('ERROR', ...args);
+    
+    function setStatus(message, type = 'loading') {
+      statusEl.textContent = message;
+      statusEl.className = `status ${type}`;
+    }
+    
+    function formatCheck(value) {
+      return value 
+        ? '<span class="check">✓ Supported</span>' 
+        : '<span class="cross">✗ Not supported</span>';
+    }
+    
+    function displayCapabilities(capabilities) {
+      capabilitiesEl.innerHTML = `
+        <div class="info-label">WebAssembly:</div>
+        <div class="info-value">${formatCheck(capabilities.webAssembly)}</div>
+        
+        <div class="info-label">SIMD:</div>
+        <div class="info-value">${formatCheck(capabilities.simd)}</div>
+        
+        <div class="info-label">Threads:</div>
+        <div class="info-value">${formatCheck(capabilities.threads)}</div>
+        
+        <div class="info-label">SharedArrayBuffer:</div>
+        <div class="info-value">${formatCheck(capabilities.sharedArrayBuffer)}</div>
+      `;
+    }
+    
+    function displayBuildInfo(buildInfo) {
+      buildInfoEl.innerHTML = `
+        <div class="info-label">Build Variant:</div>
+        <div class="info-value">${buildInfo.variant}</div>
+        
+        <div class="info-label">SIMD Supported:</div>
+        <div class="info-value">${formatCheck(buildInfo.simdSupported)}</div>
+        
+        <div class="info-label">Threads Supported:</div>
+        <div class="info-value">${formatCheck(buildInfo.threadsSupported)}</div>
+        
+        <div class="info-label">Module Path:</div>
+        <div class="info-value">${buildInfo.path}</div>
+      `;
+    }
+    
+    detectBtn.addEventListener('click', async () => {
+      try {
+        setStatus('Detecting browser capabilities...', 'loading');
+        detectBtn.disabled = true;
+        
+        loader = await createWasmLoader();
+        const capabilities = loader.getCapabilities();
+        const report = loader.getCapabilityReport();
+        
+        displayCapabilities(capabilities);
+        reportEl.textContent = report;
+        
+        setStatus('Capabilities detected successfully!', 'success');
+        loadBtn.disabled = false;
+        
+      } catch (error) {
+        setStatus(`Error: ${error.message}`, 'error');
+        console.error('Detection error:', error);
+      } finally {
+        detectBtn.disabled = false;
+      }
+    });
+    
+    loadBtn.addEventListener('click', async () => {
+      try {
+        setStatus('Loading WASM module...', 'loading');
+        loadBtn.disabled = true;
+        
+        const module = await loader.loadModule();
+        const buildInfo = loader.getBuildInfo();
+        
+        displayBuildInfo(buildInfo);
+        
+        // Initialize the backend
+        module._llama_backend_init();
+        console.log('WASM backend initialized');
+        
+        setStatus('WASM module loaded successfully!', 'success');
+        unloadBtn.disabled = false;
+        
+      } catch (error) {
+        setStatus(`Error: ${error.message}`, 'error');
+        console.error('Load error:', error);
+        loadBtn.disabled = false;
+      }
+    });
+    
+    unloadBtn.addEventListener('click', () => {
+      try {
+        setStatus('Unloading WASM module...', 'loading');
+        
+        loader.unload();
+        
+        buildInfoEl.innerHTML = `
+          <div class="info-label">Status:</div>
+          <div class="info-value">Module unloaded</div>
+        `;
+        
+        setStatus('WASM module unloaded', 'success');
+        loadBtn.disabled = false;
+        unloadBtn.disabled = true;
+        
+      } catch (error) {
+        setStatus(`Error: ${error.message}`, 'error');
+        console.error('Unload error:', error);
+      }
+    });
+    
+    // Auto-detect on load
+    console.log('Page loaded, ready to test WASM loader');
+  </script>
+</body>
+</html>

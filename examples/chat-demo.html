@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Demo - Browser ML Inference</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 800px;
+      height: 90vh;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-header h1 {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .model-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .model-selector label {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .model-selector select {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+      min-width: 200px;
+    }
+
+    .model-selector select option {
+      background: #764ba2;
+      color: white;
+    }
+
+    .status-bar {
+      background: #f8f9fa;
+      padding: 12px 20px;
+      border-bottom: 1px solid #e0e0e0;
+      font-size: 13px;
+      color: #666;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .status-bar.downloading {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .status-bar.loading {
+      background: #d1ecf1;
+      color: #0c5460;
+    }
+
+    .status-bar.ready {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-bar.error {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .progress-container {
+      flex: 1;
+      margin-left: 20px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #667eea;
+      transition: width 0.3s ease;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      background: #f8f9fa;
+    }
+
+    .message {
+      margin-bottom: 16px;
+      display: flex;
+      gap: 12px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.user {
+      flex-direction: row-reverse;
+    }
+
+    .message-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .message.user .message-avatar {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .message.assistant .message-avatar {
+      background: #e0e0e0;
+    }
+
+    .message.system .message-avatar {
+      background: #ffc107;
+    }
+
+    .message-content {
+      max-width: 70%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .message.user .message-content {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant .message-content {
+      background: white;
+      color: #333;
+      border: 1px solid #e0e0e0;
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.system .message-content {
+      background: #fff3cd;
+      color: #856404;
+      font-size: 13px;
+      max-width: 100%;
+      text-align: center;
+    }
+
+    .message-meta {
+      font-size: 11px;
+      color: #999;
+      margin-top: 4px;
+    }
+
+    .typing-indicator {
+      display: none;
+      padding: 12px 16px;
+      background: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      border-bottom-left-radius: 4px;
+      width: fit-content;
+    }
+
+    .typing-indicator.active {
+      display: block;
+    }
+
+    .typing-indicator span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #999;
+      margin: 0 2px;
+      animation: typing 1.4s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-indicator span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes typing {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.7;
+      }
+      30% {
+        transform: translateY(-10px);
+        opacity: 1;
+      }
+    }
+
+    .chat-input-container {
+      padding: 20px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .chat-input-wrapper {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 24px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      max-height: 120px;
+      min-height: 48px;
+      transition: border-color 0.2s;
+    }
+
+    .chat-input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .send-button {
+      width: 48px;
+      height: 48px;
+      border: none;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, box-shadow 0.2s;
+      flex-shrink: 0;
+    }
+
+    .send-button:hover:not(:disabled) {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .send-button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .init-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 40px;
+    }
+
+    .init-overlay.hidden {
+      display: none;
+    }
+
+    .init-content {
+      text-align: center;
+      max-width: 500px;
+    }
+
+    .init-content h2 {
+      color: #333;
+      margin-bottom: 16px;
+      font-size: 28px;
+    }
+
+    .init-content p {
+      color: #666;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    .init-input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    .init-button {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .init-button:hover {
+      transform: translateY(-2px);
+    }
+
+    .init-button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .error-message {
+      color: #dc3545;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <!-- Initialization Overlay -->
+    <div class="init-overlay" id="initOverlay">
+      <div class="init-content">
+        <h2>🧠 Chat Demo</h2>
+        <p>Enter your model server URL to get started with browser-based ML inference.</p>
+        <input 
+          type="text" 
+          id="serverUrlInput" 
+          class="init-input" 
+          placeholder="http://localhost:8080"
+          value="http://localhost:8080"
+        />
+        <button id="initButton" class="init-button">Initialize Engine</button>
+        <div id="initError" class="error-message"></div>
+      </div>
+    </div>
+
+    <!-- Chat Header -->
+    <div class="chat-header">
+      <h1>💬 Chat Demo</h1>
+      <div class="model-selector">
+        <label>Model:</label>
+        <select id="modelSelect" disabled>
+          <option value="">Loading models...</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar" id="statusBar">
+      <span id="statusText">Initializing...</span>
+      <div class="progress-container" id="progressContainer" style="display: none;">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Messages -->
+    <div class="chat-messages" id="chatMessages">
+      <div class="message system">
+        <div class="message-avatar">ℹ️</div>
+        <div class="message-content">
+          Welcome to the Chat Demo! Select a model and start chatting.
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="chat-input-container">
+      <div class="chat-input-wrapper">
+        <textarea 
+          id="chatInput" 
+          class="chat-input" 
+          placeholder="Type your message..."
+          rows="1"
+          disabled
+        ></textarea>
+        <button id="sendButton" class="send-button" disabled>
+          ➤
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createEngine } from '../src/index.js';
+
+    let engine = null;
+    let currentModel = null;
+    let isGenerating = false;
+    const messages = [];
+
+    // DOM Elements
+    const initOverlay = document.getElementById('initOverlay');
+    const initButton = document.getElementById('initButton');
+    const serverUrlInput = document.getElementById('serverUrlInput');
+    const initError = document.getElementById('initError');
+    const modelSelect = document.getElementById('modelSelect');
+    const statusBar = document.getElementById('statusBar');
+    const statusText = document.getElementById('statusText');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressFill = document.getElementById('progressFill');
+    const chatMessages = document.getElementById('chatMessages');
+    const chatInput = document.getElementById('chatInput');
+    const sendButton = document.getElementById('sendButton');
+
+    // Initialize Engine
+    initButton.addEventListener('click', async () => {
+      const serverUrl = serverUrlInput.value.trim();
+      if (!serverUrl) {
+        initError.textContent = 'Please enter a server URL';
+        return;
+      }
+
+      initButton.disabled = true;
+      initButton.textContent = 'Initializing...';
+      initError.textContent = '';
+
+      try {
+        engine = await createEngine({
+          modelServerUrl: serverUrl,
+          maxConcurrentDownloads: 1,
+          cacheQuotaMB: 2048,
+        });
+
+        // Set up event listeners
+        engine.on('model-download-progress', (event) => {
+          updateProgress(event.progress, `Downloading model: ${event.progress.toFixed(1)}%`);
+        });
+
+        engine.on('model-loading', () => {
+          updateStatus('loading', 'Loading model into memory...');
+        });
+
+        engine.on('model-loaded', () => {
+          updateStatus('ready', 'Model ready');
+          hideProgress();
+        });
+
+        engine.on('error', (event) => {
+          updateStatus('error', `Error: ${event.message}`);
+          addSystemMessage(`Error: ${event.message}`);
+        });
+
+        // Load models
+        const models = await engine.listModels();
+        populateModelSelect(models);
+
+        // Hide overlay
+        initOverlay.classList.add('hidden');
+        updateStatus('ready', 'Select a model to start chatting');
+
+      } catch (error) {
+        initError.textContent = `Failed to initialize: ${error.message}`;
+        initButton.disabled = false;
+        initButton.textContent = 'Initialize Engine';
+      }
+    });
+
+    // Populate model selector
+    function populateModelSelect(models) {
+      modelSelect.innerHTML = '<option value="">Select a model...</option>';
+      models.forEach(model => {
+        const option = document.createElement('option');
+        option.value = model.name;
+        option.textContent = `${model.displayName} (${(model.size / 1024 / 1024 / 1024).toFixed(2)} GB)`;
+        modelSelect.appendChild(option);
+      });
+      modelSelect.disabled = false;
+    }
+
+    // Model selection
+    modelSelect.addEventListener('change', (e) => {
+      currentModel = e.target.value;
+      if (currentModel) {
+        chatInput.disabled = false;
+        sendButton.disabled = false;
+        updateStatus('ready', `Model selected: ${modelSelect.options[modelSelect.selectedIndex].text}`);
+        addSystemMessage(`Model selected: ${modelSelect.options[modelSelect.selectedIndex].text}`);
+      } else {
+        chatInput.disabled = true;
+        sendButton.disabled = true;
+      }
+    });
+
+    // Send message
+    sendButton.addEventListener('click', sendMessage);
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    async function sendMessage() {
+      const userMessage = chatInput.value.trim();
+      if (!userMessage || !currentModel || isGenerating) return;
+
+      // Add user message
+      messages.push({ role: 'user', content: userMessage });
+      addMessage('user', userMessage);
+      chatInput.value = '';
+      chatInput.disabled = true;
+      sendButton.disabled = true;
+      isGenerating = true;
+
+      // Show typing indicator
+      const typingId = showTypingIndicator();
+
+      try {
+        updateStatus('loading', 'Generating response...');
+
+        let assistantMessage = '';
+        const startTime = Date.now();
+
+        const response = await engine.chat({
+          model: currentModel,
+          messages: messages,
+          temperature: 0.7,
+          maxTokens: 500,
+          stream: true,
+          onToken: (event) => {
+            if (!event.isComplete) {
+              assistantMessage += event.token;
+              updateAssistantMessage(typingId, assistantMessage);
+            }
+          },
+        });
+
+        // Remove typing indicator and add final message
+        removeTypingIndicator(typingId);
+        messages.push({ role: 'assistant', content: response.message.content });
+
+        const duration = Date.now() - startTime;
+        const meta = `${response.usage.totalTokens} tokens • ${response.performance.tokensPerSecond.toFixed(1)} tok/s • ${(duration / 1000).toFixed(1)}s`;
+        addMessageMeta(assistantMessage, meta);
+
+        updateStatus('ready', 'Ready');
+
+      } catch (error) {
+        removeTypingIndicator(typingId);
+        addSystemMessage(`Error: ${error.message}`);
+        updateStatus('error', `Error: ${error.message}`);
+      } finally {
+        chatInput.disabled = false;
+        sendButton.disabled = false;
+        isGenerating = false;
+        chatInput.focus();
+      }
+    }
+
+    // UI Helper Functions
+    function addMessage(role, content) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${role}`;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'message-avatar';
+      avatar.textContent = role === 'user' ? '👤' : '🤖';
+
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'message-content';
+      contentDiv.textContent = content;
+
+      messageDiv.appendChild(avatar);
+      messageDiv.appendChild(contentDiv);
+      chatMessages.appendChild(messageDiv);
+      scrollToBottom();
+
+      return messageDiv;
+    }
+
+    function addSystemMessage(content) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'message system';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'message-avatar';
+      avatar.textContent = 'ℹ️';
+
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'message-content';
+      contentDiv.textContent = content;
+
+      messageDiv.appendChild(avatar);
+      messageDiv.appendChild(contentDiv);
+      chatMessages.appendChild(messageDiv);
+      scrollToBottom();
+    }
+
+    function showTypingIndicator() {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'message assistant';
+      messageDiv.id = `typing-${Date.now()}`;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'message-avatar';
+      avatar.textContent = '🤖';
+
+      const typingDiv = document.createElement('div');
+      typingDiv.className = 'typing-indicator active';
+      typingDiv.innerHTML = '<span></span><span></span><span></span>';
+
+      messageDiv.appendChild(avatar);
+      messageDiv.appendChild(typingDiv);
+      chatMessages.appendChild(messageDiv);
+      scrollToBottom();
+
+      return messageDiv.id;
+    }
+
+    function updateAssistantMessage(typingId, content) {
+      const messageDiv = document.getElementById(typingId);
+      if (!messageDiv) return;
+
+      const typingIndicator = messageDiv.querySelector('.typing-indicator');
+      if (typingIndicator) {
+        typingIndicator.remove();
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'message-content';
+        contentDiv.textContent = content;
+        messageDiv.appendChild(contentDiv);
+      } else {
+        const contentDiv = messageDiv.querySelector('.message-content');
+        if (contentDiv) {
+          contentDiv.textContent = content;
+        }
+      }
+      scrollToBottom();
+    }
+
+    function removeTypingIndicator(typingId) {
+      const messageDiv = document.getElementById(typingId);
+      if (messageDiv) {
+        messageDiv.id = '';
+      }
+    }
+
+    function addMessageMeta(content, meta) {
+      const messages = chatMessages.querySelectorAll('.message.assistant');
+      const lastMessage = messages[messages.length - 1];
+      if (lastMessage) {
+        const contentDiv = lastMessage.querySelector('.message-content');
+        if (contentDiv && contentDiv.textContent === content) {
+          const metaDiv = document.createElement('div');
+          metaDiv.className = 'message-meta';
+          metaDiv.textContent = meta;
+          contentDiv.appendChild(metaDiv);
+        }
+      }
+    }
+
+    function updateStatus(type, text) {
+      statusBar.className = `status-bar ${type}`;
+      statusText.textContent = text;
+    }
+
+    function updateProgress(percent, text) {
+      progressContainer.style.display = 'block';
+      progressFill.style.width = `${percent}%`;
+      statusText.textContent = text;
+      statusBar.className = 'status-bar downloading';
+    }
+
+    function hideProgress() {
+      progressContainer.style.display = 'none';
+    }
+
+    function scrollToBottom() {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // Auto-resize textarea
+    chatInput.addEventListener('input', () => {
+      chatInput.style.height = 'auto';
+      chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+    });
+  </script>
+</body>
+</html>

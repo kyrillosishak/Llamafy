@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browser ML Inference - Public API Demo</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      background: white;
+      border-radius: 8px;
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    h1 {
+      color: #333;
+      margin-top: 0;
+    }
+    h2 {
+      color: #555;
+      border-bottom: 2px solid #e0e0e0;
+      padding-bottom: 8px;
+    }
+    .status {
+      padding: 12px;
+      border-radius: 4px;
+      margin: 12px 0;
+      font-family: monospace;
+      font-size: 14px;
+    }
+    .status.info {
+      background: #e3f2fd;
+      border-left: 4px solid #2196f3;
+    }
+    .status.success {
+      background: #e8f5e9;
+      border-left: 4px solid #4caf50;
+    }
+    .status.error {
+      background: #ffebee;
+      border-left: 4px solid #f44336;
+    }
+    .status.warning {
+      background: #fff3e0;
+      border-left: 4px solid #ff9800;
+    }
+    button {
+      background: #2196f3;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    button:hover {
+      background: #1976d2;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .model-list {
+      list-style: none;
+      padding: 0;
+    }
+    .model-list li {
+      padding: 8px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .output {
+      background: #f5f5f5;
+      padding: 16px;
+      border-radius: 4px;
+      font-family: monospace;
+      white-space: pre-wrap;
+      min-height: 100px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .input-group {
+      margin: 16px 0;
+    }
+    .input-group label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #555;
+    }
+    .input-group input,
+    .input-group textarea,
+    .input-group select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .input-group textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 24px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #4caf50;
+      transition: width 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧠 Browser ML Inference - Public API Demo</h1>
+    <p>This demo showcases the public API of the browser-based ML inference framework.</p>
+  </div>
+
+  <div class="container">
+    <h2>1. Engine Initialization</h2>
+    <div class="input-group">
+      <label for="serverUrl">Model Server URL:</label>
+      <input type="text" id="serverUrl" value="http://localhost:8080" />
+    </div>
+    <button id="initBtn">Initialize Engine</button>
+    <div id="initStatus"></div>
+  </div>
+
+  <div class="container">
+    <h2>2. Browser Capabilities</h2>
+    <div id="capabilities"></div>
+  </div>
+
+  <div class="container">
+    <h2>3. Available Models</h2>
+    <button id="listModelsBtn" disabled>List Models</button>
+    <button id="refreshRegistryBtn" disabled>Refresh Registry</button>
+    <ul id="modelList" class="model-list"></ul>
+  </div>
+
+  <div class="container">
+    <h2>4. Cache Information</h2>
+    <button id="cacheInfoBtn" disabled>Get Cache Info</button>
+    <button id="clearCacheBtn" disabled>Clear Cache</button>
+    <div id="cacheInfo"></div>
+  </div>
+
+  <div class="container">
+    <h2>5. Text Generation</h2>
+    <div class="input-group">
+      <label for="genModel">Model:</label>
+      <select id="genModel" disabled>
+        <option value="">Select a model...</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label for="genPrompt">Prompt:</label>
+      <textarea id="genPrompt">What is the capital of France?</textarea>
+    </div>
+    <div class="input-group">
+      <label for="genTemp">Temperature: <span id="genTempValue">0.7</span></label>
+      <input type="range" id="genTemp" min="0" max="2" step="0.1" value="0.7" />
+    </div>
+    <div class="input-group">
+      <label for="genMaxTokens">Max Tokens: <span id="genMaxTokensValue">100</span></label>
+      <input type="range" id="genMaxTokens" min="10" max="500" step="10" value="100" />
+    </div>
+    <button id="generateBtn" disabled>Generate</button>
+    <div id="genProgress"></div>
+    <div class="output" id="genOutput"></div>
+  </div>
+
+  <div class="container">
+    <h2>6. Chat Interface</h2>
+    <div class="input-group">
+      <label for="chatModel">Model:</label>
+      <select id="chatModel" disabled>
+        <option value="">Select a model...</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label for="chatSystem">System Prompt:</label>
+      <textarea id="chatSystem">You are a helpful assistant.</textarea>
+    </div>
+    <div class="input-group">
+      <label for="chatUser">User Message:</label>
+      <textarea id="chatUser">Tell me a short joke about programming.</textarea>
+    </div>
+    <button id="chatBtn" disabled>Send Message</button>
+    <div id="chatProgress"></div>
+    <div class="output" id="chatOutput"></div>
+  </div>
+
+  <div class="container">
+    <h2>7. Engine Status</h2>
+    <button id="statusBtn" disabled>Get Status</button>
+    <div id="statusInfo"></div>
+  </div>
+
+  <script type="module">
+    import { createEngine } from '../src/index.js';
+
+    let engine = null;
+    let models = [];
+
+    // Helper functions
+    function showStatus(elementId, message, type = 'info') {
+      const element = document.getElementById(elementId);
+      element.innerHTML = `<div class="status ${type}">${message}</div>`;
+    }
+
+    function updateProgress(elementId, progress) {
+      const element = document.getElementById(elementId);
+      element.innerHTML = `
+        <div class="progress-bar">
+          <div class="progress-fill" style="width: ${progress}%">${progress.toFixed(1)}%</div>
+        </div>
+      `;
+    }
+
+    // Initialize engine
+    document.getElementById('initBtn').addEventListener('click', async () => {
+      const serverUrl = document.getElementById('serverUrl').value;
+      showStatus('initStatus', 'Initializing engine...', 'info');
+
+      try {
+        engine = await createEngine({
+          modelServerUrl: serverUrl,
+          maxConcurrentDownloads: 1,
+          cacheQuotaMB: 2048,
+        });
+
+        // Set up event listeners
+        engine.on('model-download-progress', (event) => {
+          updateProgress('genProgress', event.progress);
+          updateProgress('chatProgress', event.progress);
+        });
+
+        engine.on('error', (event) => {
+          console.error('Engine error:', event);
+          showStatus('initStatus', `Error: ${event.message}`, 'error');
+        });
+
+        showStatus('initStatus', '✓ Engine initialized successfully!', 'success');
+
+        // Enable buttons
+        document.getElementById('listModelsBtn').disabled = false;
+        document.getElementById('refreshRegistryBtn').disabled = false;
+        document.getElementById('cacheInfoBtn').disabled = false;
+        document.getElementById('clearCacheBtn').disabled = false;
+        document.getElementById('statusBtn').disabled = false;
+
+        // Auto-load capabilities
+        showCapabilities();
+      } catch (error) {
+        showStatus('initStatus', `✗ Failed to initialize: ${error.message}`, 'error');
+      }
+    });
+
+    // Show capabilities
+    async function showCapabilities() {
+      const { detectCapabilities, getCapabilityReport } = await import('../src/index.js');
+      const capabilities = await detectCapabilities();
+      const report = getCapabilityReport(capabilities);
+      document.getElementById('capabilities').innerHTML = `<pre>${report}</pre>`;
+    }
+
+    // List models
+    document.getElementById('listModelsBtn').addEventListener('click', async () => {
+      try {
+        models = await engine.listModels();
+        const list = document.getElementById('modelList');
+        list.innerHTML = models.map(m => 
+          `<li><strong>${m.displayName}</strong> - ${(m.size / 1024 / 1024 / 1024).toFixed(2)} GB (${m.quantization})</li>`
+        ).join('');
+
+        // Populate model selects
+        const genSelect = document.getElementById('genModel');
+        const chatSelect = document.getElementById('chatModel');
+        genSelect.innerHTML = '<option value="">Select a model...</option>' + 
+          models.map(m => `<option value="${m.name}">${m.displayName}</option>`).join('');
+        chatSelect.innerHTML = genSelect.innerHTML;
+
+        genSelect.disabled = false;
+        chatSelect.disabled = false;
+        document.getElementById('generateBtn').disabled = false;
+        document.getElementById('chatBtn').disabled = false;
+      } catch (error) {
+        showStatus('initStatus', `✗ Failed to list models: ${error.message}`, 'error');
+      }
+    });
+
+    // Refresh registry
+    document.getElementById('refreshRegistryBtn').addEventListener('click', async () => {
+      try {
+        await engine.refreshRegistry();
+        showStatus('initStatus', '✓ Registry refreshed!', 'success');
+      } catch (error) {
+        showStatus('initStatus', `✗ Failed to refresh: ${error.message}`, 'error');
+      }
+    });
+
+    // Cache info
+    document.getElementById('cacheInfoBtn').addEventListener('click', async () => {
+      try {
+        const info = await engine.getCacheInfo();
+        const html = `
+          <div class="status info">
+            <strong>Cached Models:</strong> ${info.models.length}<br>
+            <strong>Total Size:</strong> ${(info.totalSizeBytes / 1024 / 1024 / 1024).toFixed(2)} GB<br>
+            <strong>Quota:</strong> ${(info.quotaBytes / 1024 / 1024 / 1024).toFixed(2)} GB<br>
+            <strong>Used:</strong> ${(info.usedBytes / 1024 / 1024 / 1024).toFixed(2)} GB
+          </div>
+        `;
+        document.getElementById('cacheInfo').innerHTML = html;
+      } catch (error) {
+        showStatus('cacheInfo', `✗ Failed to get cache info: ${error.message}`, 'error');
+      }
+    });
+
+    // Clear cache
+    document.getElementById('clearCacheBtn').addEventListener('click', async () => {
+      if (!confirm('Are you sure you want to clear all cached models?')) return;
+      try {
+        await engine.clearCache();
+        showStatus('cacheInfo', '✓ Cache cleared!', 'success');
+      } catch (error) {
+        showStatus('cacheInfo', `✗ Failed to clear cache: ${error.message}`, 'error');
+      }
+    });
+
+    // Generate
+    document.getElementById('generateBtn').addEventListener('click', async () => {
+      const model = document.getElementById('genModel').value;
+      const prompt = document.getElementById('genPrompt').value;
+      const temperature = parseFloat(document.getElementById('genTemp').value);
+      const maxTokens = parseInt(document.getElementById('genMaxTokens').value);
+
+      if (!model) {
+        showStatus('genOutput', '✗ Please select a model', 'error');
+        return;
+      }
+
+      document.getElementById('genOutput').textContent = '';
+      document.getElementById('generateBtn').disabled = true;
+
+      try {
+        const response = await engine.generate({
+          model,
+          prompt,
+          temperature,
+          maxTokens,
+          stream: true,
+          onToken: (event) => {
+            if (!event.isComplete) {
+              document.getElementById('genOutput').textContent += event.token;
+            }
+          },
+        });
+
+        document.getElementById('genOutput').textContent += 
+          `\n\n--- Stats ---\nTokens: ${response.usage.totalTokens}\nTime: ${response.performance.totalTimeMs.toFixed(0)}ms\nSpeed: ${response.performance.tokensPerSecond.toFixed(2)} tokens/sec`;
+      } catch (error) {
+        showStatus('genOutput', `✗ Generation failed: ${error.message}`, 'error');
+      } finally {
+        document.getElementById('generateBtn').disabled = false;
+      }
+    });
+
+    // Chat
+    document.getElementById('chatBtn').addEventListener('click', async () => {
+      const model = document.getElementById('chatModel').value;
+      const system = document.getElementById('chatSystem').value;
+      const user = document.getElementById('chatUser').value;
+
+      if (!model) {
+        showStatus('chatOutput', '✗ Please select a model', 'error');
+        return;
+      }
+
+      document.getElementById('chatOutput').textContent = '';
+      document.getElementById('chatBtn').disabled = true;
+
+      try {
+        const response = await engine.chat({
+          model,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          stream: true,
+          onToken: (event) => {
+            if (!event.isComplete) {
+              document.getElementById('chatOutput').textContent += event.token;
+            }
+          },
+        });
+
+        document.getElementById('chatOutput').textContent += 
+          `\n\n--- Stats ---\nTokens: ${response.usage.totalTokens}\nTime: ${response.performance.totalTimeMs.toFixed(0)}ms\nSpeed: ${response.performance.tokensPerSecond.toFixed(2)} tokens/sec`;
+      } catch (error) {
+        showStatus('chatOutput', `✗ Chat failed: ${error.message}`, 'error');
+      } finally {
+        document.getElementById('chatBtn').disabled = false;
+      }
+    });
+
+    // Status
+    document.getElementById('statusBtn').addEventListener('click', () => {
+      const status = engine.getStatus();
+      const html = `
+        <div class="status info">
+          <strong>Ready:</strong> ${status.ready ? '✓' : '✗'}<br>
+          <strong>Loaded Model:</strong> ${status.loadedModel || 'none'}<br>
+          <strong>Active Inferences:</strong> ${status.activeInferences}
+        </div>
+      `;
+      document.getElementById('statusInfo').innerHTML = html;
+    });
+
+    // Update slider values
+    document.getElementById('genTemp').addEventListener('input', (e) => {
+      document.getElementById('genTempValue').textContent = e.target.value;
+    });
+    document.getElementById('genMaxTokens').addEventListener('input', (e) => {
+      document.getElementById('genMaxTokensValue').textContent = e.target.value;
+    });
+  </script>
+</body>
+</html>

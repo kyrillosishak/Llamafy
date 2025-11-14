@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web Worker Integration Demo</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.6;
+    }
+    
+    h1 {
+      color: #333;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+    
+    .section {
+      background: #f8f9fa;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    
+    .section h2 {
+      margin-top: 0;
+      color: #495057;
+    }
+    
+    button {
+      background: #007bff;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      margin: 5px;
+    }
+    
+    button:hover {
+      background: #0056b3;
+    }
+    
+    button:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    
+    .status {
+      background: white;
+      border: 1px solid #dee2e6;
+      border-radius: 4px;
+      padding: 15px;
+      margin: 10px 0;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    
+    .info {
+      background: #d1ecf1;
+      border-left: 4px solid #0c5460;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+    
+    .warning {
+      background: #fff3cd;
+      border-left: 4px solid #856404;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+    
+    .success {
+      background: #d4edda;
+      border-left: 4px solid #155724;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+    
+    .error {
+      background: #f8d7da;
+      border-left: 4px solid #721c24;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🚀 Web Worker Integration Demo</h1>
+  
+  <div class="info">
+    <strong>Note:</strong> This demo shows the Web Worker integration API. 
+    To run actual inference, you need to have WASM modules and models available.
+  </div>
+
+  <!-- Worker Manager Demo -->
+  <div class="section">
+    <h2>Worker Manager (Single Worker)</h2>
+    <p>Demonstrates managing a single worker for sequential inference operations.</p>
+    
+    <div>
+      <button id="initWorker">Initialize Worker</button>
+      <button id="getWorkerStatus" disabled>Get Status</button>
+      <button id="terminateWorker" disabled>Terminate Worker</button>
+    </div>
+    
+    <div class="status" id="workerStatus">Ready to initialize worker...</div>
+  </div>
+
+  <!-- Worker Pool Demo -->
+  <div class="section">
+    <h2>Worker Pool (Multiple Workers)</h2>
+    <p>Demonstrates managing multiple workers for concurrent operations.</p>
+    
+    <div>
+      <button id="initPool">Initialize Pool (2 workers)</button>
+      <button id="getPoolStats" disabled>Get Pool Stats</button>
+      <button id="shutdownPool" disabled>Shutdown Pool</button>
+    </div>
+    
+    <div class="status" id="poolStatus">Ready to initialize pool...</div>
+  </div>
+
+  <!-- Error Handling Demo -->
+  <div class="section">
+    <h2>Error Handling & Recovery</h2>
+    <p>Demonstrates automatic error recovery and retry logic.</p>
+    
+    <div>
+      <button id="testErrorHandling">Test Error Handling</button>
+    </div>
+    
+    <div class="status" id="errorStatus">Click button to test error handling...</div>
+  </div>
+
+  <!-- Browser Compatibility -->
+  <div class="section">
+    <h2>Browser Compatibility</h2>
+    <div id="compatibility"></div>
+  </div>
+
+  <script type="module">
+    import { WorkerManager, WorkerPool } from '../src/worker/index.js';
+
+    // State
+    let manager = null;
+    let workerId = null;
+    let pool = null;
+
+    // Helper to log to status divs
+    function log(elementId, message, type = 'info') {
+      const element = document.getElementById(elementId);
+      const timestamp = new Date().toLocaleTimeString();
+      const prefix = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+      element.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+      element.scrollTop = element.scrollHeight;
+    }
+
+    function clearLog(elementId) {
+      document.getElementById(elementId).textContent = '';
+    }
+
+    // Worker Manager Demo
+    document.getElementById('initWorker').addEventListener('click', async () => {
+      try {
+        clearLog('workerStatus');
+        log('workerStatus', 'Creating WorkerManager...');
+        
+        manager = new WorkerManager({
+          maxWorkers: 1,
+          maxRetries: 3,
+          autoRecover: true,
+        });
+        
+        log('workerStatus', 'Initializing worker...');
+        workerId = await manager.initializeWorker();
+        
+        log('workerStatus', `Worker initialized: ${workerId}`, 'success');
+        
+        document.getElementById('initWorker').disabled = true;
+        document.getElementById('getWorkerStatus').disabled = false;
+        document.getElementById('terminateWorker').disabled = false;
+      } catch (error) {
+        log('workerStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    document.getElementById('getWorkerStatus').addEventListener('click', async () => {
+      try {
+        log('workerStatus', 'Getting worker status...');
+        const status = await manager.getWorkerStatus(workerId);
+        log('workerStatus', `Status: ${JSON.stringify(status, null, 2)}`);
+        
+        const allStatus = manager.getAllWorkersStatus();
+        log('workerStatus', `All workers: ${JSON.stringify(allStatus, null, 2)}`);
+      } catch (error) {
+        log('workerStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    document.getElementById('terminateWorker').addEventListener('click', async () => {
+      try {
+        log('workerStatus', 'Terminating worker...');
+        await manager.terminateWorker(workerId);
+        log('workerStatus', 'Worker terminated', 'success');
+        
+        document.getElementById('initWorker').disabled = false;
+        document.getElementById('getWorkerStatus').disabled = true;
+        document.getElementById('terminateWorker').disabled = true;
+        
+        manager = null;
+        workerId = null;
+      } catch (error) {
+        log('workerStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    // Worker Pool Demo
+    document.getElementById('initPool').addEventListener('click', async () => {
+      try {
+        clearLog('poolStatus');
+        log('poolStatus', 'Creating WorkerPool...');
+        
+        pool = new WorkerPool({
+          maxWorkers: 2,
+          queueSize: 100,
+          enablePriority: true,
+          autoRecover: true,
+        });
+        
+        log('poolStatus', 'Initializing pool with 2 workers...');
+        await pool.initialize(2);
+        
+        log('poolStatus', 'Worker pool initialized', 'success');
+        
+        document.getElementById('initPool').disabled = true;
+        document.getElementById('getPoolStats').disabled = false;
+        document.getElementById('shutdownPool').disabled = false;
+      } catch (error) {
+        log('poolStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    document.getElementById('getPoolStats').addEventListener('click', () => {
+      try {
+        log('poolStatus', 'Getting pool statistics...');
+        const stats = pool.getStats();
+        log('poolStatus', `Stats: ${JSON.stringify(stats, null, 2)}`);
+      } catch (error) {
+        log('poolStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    document.getElementById('shutdownPool').addEventListener('click', async () => {
+      try {
+        log('poolStatus', 'Shutting down pool...');
+        await pool.shutdown();
+        log('poolStatus', 'Pool shut down', 'success');
+        
+        document.getElementById('initPool').disabled = false;
+        document.getElementById('getPoolStats').disabled = true;
+        document.getElementById('shutdownPool').disabled = true;
+        
+        pool = null;
+      } catch (error) {
+        log('poolStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    // Error Handling Demo
+    document.getElementById('testErrorHandling').addEventListener('click', async () => {
+      try {
+        clearLog('errorStatus');
+        log('errorStatus', 'Creating manager with auto-recovery...');
+        
+        const testManager = new WorkerManager({
+          maxWorkers: 1,
+          maxRetries: 3,
+          autoRecover: true,
+        });
+        
+        log('errorStatus', 'Initializing worker...');
+        const testWorkerId = await testManager.initializeWorker();
+        log('errorStatus', `Worker initialized: ${testWorkerId}`, 'success');
+        
+        // Try to run inference without a model (will fail)
+        log('errorStatus', 'Attempting inference without model (will fail)...');
+        try {
+          await testManager.inference(testWorkerId, 'test', {
+            temperature: 0.7,
+            topP: 0.9,
+            topK: 40,
+            repeatPenalty: 1.1,
+            maxTokens: 10,
+          });
+        } catch (error) {
+          log('errorStatus', `Expected error: ${error.message}`, 'error');
+        }
+        
+        // Check status after error
+        const statusAfterError = testManager.getAllWorkersStatus();
+        log('errorStatus', `Status after error: ${JSON.stringify(statusAfterError, null, 2)}`);
+        
+        // Cleanup
+        await testManager.terminateAll();
+        log('errorStatus', 'Test complete', 'success');
+      } catch (error) {
+        log('errorStatus', `Error: ${error.message}`, 'error');
+      }
+    });
+
+    // Check browser compatibility
+    function checkCompatibility() {
+      const compat = document.getElementById('compatibility');
+      
+      const checks = [
+        {
+          name: 'Web Workers',
+          supported: typeof Worker !== 'undefined',
+          required: true,
+        },
+        {
+          name: 'WebAssembly',
+          supported: typeof WebAssembly !== 'undefined',
+          required: true,
+        },
+        {
+          name: 'IndexedDB',
+          supported: typeof indexedDB !== 'undefined',
+          required: true,
+        },
+        {
+          name: 'SharedArrayBuffer',
+          supported: typeof SharedArrayBuffer !== 'undefined',
+          required: false,
+          note: 'Required for multi-threaded WASM',
+        },
+      ];
+      
+      let html = '';
+      checks.forEach(check => {
+        const className = check.supported ? 'success' : (check.required ? 'error' : 'warning');
+        const icon = check.supported ? '✅' : '❌';
+        const note = check.note ? ` (${check.note})` : '';
+        html += `<div class="${className}">${icon} <strong>${check.name}:</strong> ${check.supported ? 'Supported' : 'Not Supported'}${note}</div>`;
+      });
+      
+      compat.innerHTML = html;
+    }
+
+    // Run compatibility check on load
+    checkCompatibility();
+  </script>
+</body>
+</html>

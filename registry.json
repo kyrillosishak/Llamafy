@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0",
+  "models": [
+    {
+      "name": "llama-3.2-1b-instruct-iq4",
+      "displayName": "Llama 3.2 1B Instruct (IQ4_NL)",
+      "description": "Llama 3.2 1B fine-tuned for instruction following, IQ4_NL quantized",
+      "size": 747000000,
+      "format": "gguf",
+      "quantization": "IQ4_NL",
+      "contextLength": 131072,
+      "url": "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-IQ4_NL.gguf",
+      "checksum": "sha256:705bb011a5f2c46612ee609fe402bbb026f59fff2cf6018252089433196753f4"
+    },
+    {
+      "name": "llama-2-7b-chat-q4",
+      "displayName": "Llama 2 7B Chat (Q4)",
+      "description": "Llama 2 7B fine-tuned for chat, 4-bit quantized",
+      "size": 3825000000,
+      "format": "gguf",
+      "quantization": "Q4_0",
+      "contextLength": 4096,
+      "url": "https://models.example.com/llama-2-7b-chat-q4.gguf",
+      "checksum": "sha256:abc123def456"
+    },
+    {
+      "name": "tinyllama-1.1b-q4",
+      "displayName": "TinyLlama 1.1B (Q4)",
+      "description": "Compact 1.1B parameter model, 4-bit quantized",
+      "size": 637000000,
+      "format": "gguf",
+      "quantization": "Q4_0",
+      "contextLength": 2048,
+      "url": "https://models.example.com/tinyllama-1.1b-q4.gguf",
+      "checksum": "sha256:789abc012def"
+    },
+    {
+      "name": "phi-2-q5",
+      "displayName": "Phi-2 (Q5)",
+      "description": "Microsoft Phi-2 2.7B model, 5-bit quantized",
+      "size": 1900000000,
+      "format": "gguf",
+      "quantization": "Q5_0",
+      "contextLength": 2048,
+      "url": "https://models.example.com/phi-2-q5.gguf",
+      "checksum": "sha256:345def678abc"
+    }
+  ]
+}

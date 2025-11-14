@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Browser ML Inference - Development</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 800px;
+      margin: 50px auto;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    h1 {
+      color: #333;
+    }
+    .info {
+      background: #f0f0f0;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 20px 0;
+    }
+    code {
+      background: #e0e0e0;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+    }
+  </style>
+</head>
+<body>
+  <h1>Browser ML Inference Framework</h1>
+  
+  <div class="info">
+    <h2>Development Server</h2>
+    <p>This development server is configured with the required CORS headers for SharedArrayBuffer support:</p>
+    <ul>
+      <li><code>Cross-Origin-Opener-Policy: same-origin</code></li>
+      <li><code>Cross-Origin-Embedder-Policy: require-corp</code></li>
+    </ul>
+  </div>
+
+  <div class="info">
+    <h2>Project Status</h2>
+    <p>✅ Project structure initialized</p>
+    <p>✅ TypeScript configuration complete</p>
+    <p>✅ Build system configured (Vite + Rollup)</p>
+    <p>✅ Type definitions created</p>
+    <p>⏳ Components implementation in progress...</p>
+  </div>
+
+  <script type="module">
+    import { VERSION } from './src/index.ts';
+    console.log('Browser ML Inference Framework v' + VERSION);
+    console.log('Development server running with SharedArrayBuffer support');
+  </script>
+</body>
+</html>

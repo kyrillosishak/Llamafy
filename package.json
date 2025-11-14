@@ -1,0 +1,48 @@
+{
+  "name": "browser-ml-inference",
+  "version": "0.1.0",
+  "description": "Browser-based machine learning inference framework for CPU execution",
+  "type": "module",
+  "main": "./dist/browser-ml-inference.umd.js",
+  "module": "./dist/browser-ml-inference.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/browser-ml-inference.es.js",
+      "require": "./dist/browser-ml-inference.umd.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "build:wasm": "bash scripts/build-wasm.sh",
+    "preview": "vite preview",
+    "type-check": "tsc --noEmit"
+  },
+  "keywords": [
+    "machine-learning",
+    "inference",
+    "browser",
+    "webassembly",
+    "llm",
+    "cpu"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@types/node": "^20.11.5",
+    "rollup": "^4.9.6",
+    "tslib": "^2.6.2",
+    "typescript": "^5.3.3",
+    "vite": "^5.0.12",
+    "vite-plugin-dts": "^3.7.2"
+  },
+  "dependencies": {
+    "comlink": "^4.4.2"
+  }
+}
